@@ -1,0 +1,12 @@
+# Rigtige eksamensopgaver: kun på egen computer, aldrig i repoet
+lokal/
+
+node_modules/
+færdig/
+offentlig/
+*.zip
+*.lnk
+*.exe
+*.log
+*.docx
+*.pdf

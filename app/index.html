@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSYS Trainer</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Set the theme before first paint to avoid a flash.
+    try {
+      var s = JSON.parse(localStorage.getItem('msys-trainer-v1') || '{}');
+      var t = s.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <noscript>MSYS Trainer kræver JavaScript.</noscript>
+  <!-- Content (generated from msys/ by scripts/sync-content.js) -->
+  <script src="content/content.bundle.js"></script>
+  <!-- Calculators (also used by the tests) -->
+  <script src="src/answer.js"></script>
+  <script src="src/calc/format.js"></script>
+  <script src="src/calc/timers.js"></script>
+  <script src="src/calc/normal.js"></script>
+  <script src="src/calc/ctc.js"></script>
+  <script src="src/calc/pwm.js"></script>
+  <script src="src/calc/uart.js"></script>
+  <script src="src/calc/adc.js"></script>
+  <script src="src/calc/cycles.js"></script>
+  <script src="src/calc/reghelper.js"></script>
+  <script src="src/calc/decode.js"></script>
+  <script src="src/calc/regread.js"></script>
+  <script src="src/calc/numconv.js"></script>
+  <script src="src/calc/progcalc.js"></script>
+  <script src="src/calc/formulas.js"></script>
+  <!-- Generated training exercises -->
+  <script src="src/train/rng.js"></script>
+  <script src="src/train/check.js"></script>
+  <script src="src/train/asm.js"></script>
+  <script src="src/train/c.js"></script>
+  <script src="src/train/timer.js"></script>
+  <script src="src/train/num.js"></script>
+  <script src="src/train/stacksim.js"></script>
+  <script src="src/train/stack.js"></script>
+  <script src="src/train/timersim.js"></script>
+  <script src="src/train/adcsim.js"></script>
+  <script src="src/train/pwmsim.js"></script>
+  <script src="src/train/uartsim.js"></script>
+  <script src="src/train/intsim.js"></script>
+  <!-- Optional: old exams that only exist on this computer (lokal/ is not in the repo) -->
+  <script data-valgfri src="lokal/eksamener.js"></script>
+  <script data-valgfri src="lokal/eksamener2.js"></script>
+  <script data-valgfri src="lokal/eksamener3.js"></script>
+  <script src="src/train/exam3.js"></script>
+  <script src="src/train/exam.js"></script>
+  <!-- App -->
+  <script src="src/mathfmt.js"></script>
+  <script src="src/markdown.js"></script>
+  <script src="src/store.js"></script>
+  <script src="src/content.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/views/practice.js"></script>
+  <script src="src/views/pages.js"></script>
+  <script src="src/views/progcalc.js"></script>
+  <script src="src/views/regread.js"></script>
+  <script src="src/views/calculators.js"></script>
+  <script src="src/views/stack.js"></script>
+  <script src="src/views/sim.js"></script>
+  <script src="src/views/sim2.js"></script>
+  <script src="src/views/figures.js"></script>
+  <script src="src/views/formulas.js"></script>
+  <script src="src/views/calcpopup.js"></script>
+  <script src="src/views/manual.js"></script>
+  <script src="src/views/training.js"></script>
+  <script src="src/views/exam.js"></script>
+  <script src="src/data/reference.js"></script>
+  <script src="src/data/registers.js"></script>
+  <script src="src/views/reglinks.js"></script>
+  <script src="src/views/reference.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

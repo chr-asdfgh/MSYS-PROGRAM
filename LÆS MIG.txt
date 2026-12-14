@@ -1,0 +1,15 @@
+MSYS Trainer 1.0.0
+
+SÅDAN ÅBNER DU PROGRAMMET
+1. Pak hele zip-filen ud (højreklik > Udpak alle).
+2. Dobbeltklik på "MSYS Trainer.exe" i den udpakkede mappe.
+3. Kommer der en blå boks fra Windows, så tryk "Flere oplysninger" og "Kør alligevel".
+   Boksen kommer, fordi programmet ikke er signeret.
+
+Alle filerne i mappen skal blive sammen. Vil du have et ikon på skrivebordet,
+så lav en genvej til exe-filen i stedet for at flytte den.
+
+MÅ JEG BRUGE DET TIL EKSAMEN?
+Programmet kører helt offline og bruger hverken internet eller AI, mens det er åbent.
+Det betyder ikke, at det automatisk er tilladt til eksamen. Tjek kursuskataloget, og
+spørg din vejleder eller den kursusansvarlige, før du bruger det.

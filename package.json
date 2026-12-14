@@ -1,0 +1,17 @@
+{
+  "name": "msys-trainer-program",
+  "productName": "MSYS Trainer",
+  "version": "1.0.0",
+  "description": "MSYS Trainer som Windows-program. Kører helt offline.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "byg": "node byg.mjs",
+    "offentlig": "node byg.mjs --offentlig",
+    "test": "node test.mjs --offentlig"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
+  }
+}
