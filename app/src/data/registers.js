@@ -39,7 +39,7 @@
         'ADPS[0-2](?::0)?',
         'ADTS[0-2](?::0)?',
         'UCSR[0-3n][ABC]',
-        'UBRR[0-3n][HL]?',
+        'UBRR[0-3n]',
         'UDR[0-3n]',
         'RXCIE[0-3n]',
         'TXCIE[0-3n]',
@@ -558,7 +558,7 @@
     }),
     fcpu: () => ({
       title: 'F_CPU: CPU-frekvensen i Hz',
-      md: '`#define F_CPU 16000000UL` fortæller `_delay_ms()` og `_delay_us()` hvor hurtigt CPU\'en kører. Den skal stå **før** `#include <util/delay.h>`. `UL` = unsigned long (32 bit), så tallet ikke løber over.\n\nI en header ser man ofte:\n\n```c\n#ifndef F_CPU\n#define F_CPU 16000000UL\n#endif\n```\n\nDet sætter ikke selve clocken, det er kun et tal til compileren.',
+      md: '`#define F_CPU 16000000UL` fortæller `_delay_ms()` og `_delay_us()` hvor hurtigt CPU\'en kører. Den skal stå **før** `#include <util/delay.h>`. `UL` = unsigned long (32 bit), så tallet ikke løber over.\n\nDet sætter ikke selve clocken, det er kun et tal til compileren.',
       links: [L('L10', '5', 'L10 §5: delay i C')],
     }),
   };
@@ -614,7 +614,7 @@
     }
     if ((m = /^UPM([0-3n])([01])(?::[0-3n]?([01]))?$/.exec(token))) return out(num(m[1]), UART.c(m[1], bitRange(m[2], m[3]).map((b) => `UPM${m[1]}${b}`)));
     if ((m = /^(?:USBS|UMSEL)([0-3n])/.exec(token))) return out(num(m[1]), UART.c(m[1], [token]));
-    if ((m = /^UBRR([0-3n])[HL]?$/.exec(token))) return out(num(m[1]), UART.ubrr(m[1]));
+    if ((m = /^UBRR([0-3n])$/.exec(token))) return out(num(m[1]), UART.ubrr(m[1]));
     if ((m = /^UDR([0-3n])$/.exec(token))) return out(num(m[1]), UART.udr(m[1]));
     // external interrupts
     if (token === 'EICRA' || token === 'EICRB' || token === 'EIMSK' || token === 'EIFR') return out(null, EXT[token.toLowerCase()]([]));
