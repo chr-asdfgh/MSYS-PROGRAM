@@ -151,6 +151,7 @@
     return `<section id="asm" class="ref-section">
       <h2>Assembly: instruktioner</h2>
       <p class="muted small">Cyklustal som på slides. Hvor en rigtig ATmega2560 (22-bit PC) bruger flere, står det i kolonnen ved siden af. Til eksamen bruges slidens tal.</p>
+      <div class="callout info"><strong class="title">Sådan læser du cyklustallene</strong><strong>2/1</strong> (BRNE, BREQ, BRxx): <strong>2</strong> cyklusser når der hoppes, <strong>1</strong> når der ikke hoppes. I en løkke med DEC + BRNE er det 2 hver gang, undtagen sidste gang (1).<br><strong>1/2/3</strong> (SBIC, SBIS, SBRC, SBRS): <strong>1</strong> når der ikke springes over, <strong>2</strong> når der springes over en instruktion på 1 ord, <strong>3</strong> når der springes over en instruktion på 2 ord. 2-ords instruktioner er <code>JMP</code>, <code>CALL</code>, <code>LDS</code> og <code>STS</code>. Alle andre fylder 1 ord.</div>
       ${D.asmGroups
         .map(
           (gr) => `<div class="ref-group"><h3>${esc(gr.group)}</h3><div class="md"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${gr.rows
