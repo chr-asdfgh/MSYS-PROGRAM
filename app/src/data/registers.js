@@ -14,6 +14,11 @@
         'TIMSK[0-5n]',
         'TIFR[0-5n]',
         'TCNT[0-5n]',
+        'TCNT[1345n][HL]',
+        'OCR[1345n][ABC][HL]',
+        'ICR[1345n][HL]',
+        'FOC[02n][AB]',
+        'OC[0-5][ABC]',
         'OCR[0-5n][ABCx]',
         'ICR[1345n]',
         'WGM(?:[0-5n][0-3](?::[0-5n]?[0-3])?|[0-3]:[0-3])',
@@ -28,6 +33,7 @@
         'ADMUX',
         'ADCSR[AB]',
         'ADC[HLW]',
+        'ADC(?:1[0-5]|[0-9])',
         'REFS[01](?::0)?',
         'ADLAR',
         'MUX[0-5](?::0)?',
@@ -39,7 +45,10 @@
         'ADPS[0-2](?::0)?',
         'ADTS[0-2](?::0)?',
         'UCSR[0-3n][ABC]',
-        'UBRR[0-3n]',
+        'UBRR[0-3n][HL]?',
+        'UBRR[HL][0-3]?',
+        'RXD[0-3]',
+        'TXD[0-3]',
         'UDR[0-3n]',
         'RXCIE[0-3n]',
         'TXCIE[0-3n]',
@@ -60,6 +69,7 @@
         'EICR[AB]',
         'EIMSK',
         'EIFR',
+        'INT[0-7]',
         'ISC[0-7n][01](?::[0-7n]?[01])?',
         'INTF[0-7n]',
         'SREG',
@@ -70,8 +80,12 @@
         'PIN[A-L]',
         'P[A-HJ-L][0-7]',
         'RAMEND',
+        'CLKPR',
+        'CLKPCE',
+        'CLKPS[0-3](?::0)?',
+        'TCCR0|OCR0|OCIE0|TIMSK|TIFR',
         'F_CPU',
-        '(?:TIMER[0-5]_(?:OVF|COMP[ABC]|CAPT)|INT[0-7]|USART[0-3]_(?:RX|TX|UDRE)|ADC)_vect',
+        '(?:TIMER[0-5]_(?:OVF|COMP[ABC]|CAPT)|INT[0-7]|USART[0-3]_(?:RX|TX|UDRE)|ADC|PCINT[0-2]|WDT|SPI_STC|TWI|EE_READY)_vect',
       ].join('|') +
       ')\\b',
     'g'
@@ -440,7 +454,7 @@
     }),
     ubrr: (t) => ({
       title: `UBRR${t}: USART Baud Rate Register`,
-      md: `12 bit (UBRR${t}H:UBRR${t}L). Bestemmer baud rate:\n\n- U2X${t} = 0: **UBRR = f_cpu / (16 · baud) − 1**, baud = f_cpu / (16 · (UBRR + 1))\n- U2X${t} = 1: UBRR = f_cpu / (8 · baud) − 1\n\n16 MHz: 9600 baud → UBRR = 103. Baud-fejl = (rigtig baud / ønsket baud − 1) · 100 %.`,
+      md: `12 bit, delt i to registre: **UBRR${t} = 256 · UBRR${t}H + UBRR${t}L** (slide 476). I C kan du skrive hele tallet til UBRR${t}. Bestemmer baud rate:\n\n- U2X${t} = 0: **UBRR = f_cpu / (16 · baud) − 1**, baud = f_cpu / (16 · (UBRR + 1))\n- U2X${t} = 1: UBRR = f_cpu / (8 · baud) − 1\n\n16 MHz: 9600 baud → UBRR = 103. Baud-fejl = (rigtig baud / ønsket baud − 1) · 100 %.`,
       links: [L('L17-18', '6', 'L17-18 §6: baud rate'), UART_LINK],
     }),
     udr: (t) => ({
@@ -531,9 +545,58 @@
     if ((m = /^USART(\d)_RX$/.exec(name))) return ['et tegn er modtaget', `RXCIE${m[1]} i UCSR${m[1]}B`, `RXC${m[1]}. Nulstilles **ikke** af ISR'en, men først når UDR${m[1]} læses, så ISR'en skal læse UDR${m[1]}`];
     if ((m = /^USART(\d)_TX$/.exec(name))) return ['alt er sendt', `TXCIE${m[1]} i UCSR${m[1]}B`, `TXC${m[1]}. Det nulstilles automatisk, når ISR'en kører`];
     if ((m = /^USART(\d)_UDRE$/.exec(name))) return [`UDR${m[1]} er tom (klar til næste tegn)`, `UDRIE${m[1]} i UCSR${m[1]}B`, `UDRE${m[1]}. Nulstilles **ikke** af ISR'en, men når UDR${m[1]} skrives. Sluk UDRIE${m[1]}, når der ikke er mere at sende`];
+    const other = { WDT: 'watchdog-timeren løber ud', SPI_STC: 'en SPI-overførsel er færdig', TWI: 'der sker noget på TWI (I²C)', EE_READY: 'EEPROM er klar til næste skrivning' };
+    if ((m = /^PCINT(\d)$/.exec(name))) return [`et ben i pin change-gruppe ${m[1]} skifter (ikke pensum)`, `PCIE${m[1]} i PCICR + ben-maske i PCMSK${m[1]}`, `PCIF${m[1]} i PCIFR. Det nulstilles automatisk, når ISR'en kører`];
+    if (other[name]) return [other[name] + ' (ikke pensum)', 'se databladet', 'se databladet'];
     return ['ADC-konverteringen er færdig', 'ADIE i ADCSRA', `ADIF. Det nulstilles automatisk, når ISR'en kører`];
   };
+  // Pin of an OC output, e.g. OC1A -> PB5.
+  const ocPin = (t, ch) => (OC[t] || [])['ABC'.indexOf(ch)] || null;
+  const ADC_PIN = (k) => (k < 8 ? 'PF' + k : 'PK' + (k - 8));
   const MISC = {
+    hl16: (token, kind, n, rest) => ({
+      title: `${token}: ${token.endsWith('H') ? 'høje' : 'lave'} byte af ${kind}${n}${rest}`,
+      md: `16-bit registre er delt i en høj (H) og en lav (L) byte: **${kind}${n}${rest} = 256 · ${kind}${n}${rest}H + ${kind}${n}${rest}L**.\n\n- **I C** skriver du bare \`${kind}${n}${rest} = 12345;\`, så klarer compileren rækkefølgen.\n- **I assembly:** skriv **H først, så L**. Læs **L først, så H** (slide 301). Begge går gennem et fælles TEMP-register.`,
+      links: [L('L13', '3', 'L13 §3: timer-registrene'), TIMERPAGE],
+    }),
+    ocpin: (t, ch) => {
+      const pin = ocPin(t, ch);
+      return {
+        title: `OC${t}${ch}: timer ${t}'s udgang ${ch}${pin ? ' (ben ' + pin + ')' : ''}`,
+        md: `OC${t}${ch} (Output Compare ${ch}) er et **ben**, som timer ${t} selv kan styre i CTC og PWM.\n\n- Benet er ${pin ? '**' + pin + '**' : 'ikke ført ud på ATmega2560'}. Det skal være udgang: \`DDR${pin ? pin[1] : 'x'} |= (1<<${pin || 'Pxn'});\`\n- Hvad benet gør ved compare match, vælges med **COM${t}${ch}1:0** i TCCR${t}A (toggle, clear, set).\n- Sammenligningsværdien står i **OCR${t}${ch}**.`,
+        links: [L('L14', '4', 'L14 §4: OC-benene'), L('L15', '4', 'L15 §4: COM i PWM'), TIMERPAGE],
+      };
+    },
+    uartpin: (dir, t) => ({
+      title: `${dir}XD${t}: USART${t} ${dir === 'R' ? 'modtag' : 'send'}-ben`,
+      md: `${dir === 'R' ? 'RXD' : 'TXD'} = ${dir === 'R' ? 'Receive' : 'Transmit'} Data. USART-benene på ATmega2560:\n\n${table(['USART', 'RXD (modtag)', 'TXD (send)'], [['0', 'PE0', 'PE1'], ['1', 'PD2', 'PD3'], ['2', 'PH0', 'PH1'], ['3', 'PJ0', 'PJ1']])}\n\nNår RXEN/TXEN i UCSRnB er 1, overtager USART'en benet. TXD forbindes til modpartens RXD og omvendt. USART0 går til USB på Arduino Mega.`,
+      links: [L('L17-18', '5', 'L17-18 §5: USART-registrene')],
+    }),
+    intpin: (k) => ({
+      title: `INT${k}: eksternt interrupt ${k} (ben ${k < 4 ? 'PD' + k : 'PE' + k})`,
+      md: `INT${k} er både et **ben** (${k < 4 ? 'PD' + k : 'PE' + k}) og en **bit** i EIMSK.\n\n- Kant/niveau: ISC${k}1:0 i ${k < 4 ? 'EICRA' : 'EICRB'}.\n- Lokal enable: \`EIMSK |= (1<<INT${k});\`, global: \`sei();\`\n- ISR: \`ISR(INT${k}_vect) { }\`. Flag: INTF${k} i EIFR.\n\n${bt('EIMSK', ['INT7', 'INT6', 'INT5', 'INT4', 'INT3', 'INT2', 'INT1', 'INT0'])}`,
+      hl: ['INT' + k],
+      links: [EXT_LINK],
+    }),
+    adcpin: (k) => ({
+      title: `ADC${k}: analog indgang ${k} (ben ${ADC_PIN(k)})`,
+      md: `ADC${k} er en **analog indgang** på benet **${ADC_PIN(k)}**. ADC0–7 = PF0–PF7, ADC8–15 = PK0–PK7.\n\nVælg den med MUX-bittene: ${k < 8 ? `MUX4:0 i ADMUX = ${k.toString(2).padStart(5, '0')}, MUX5 i ADCSRB = 0` : `MUX4:0 i ADMUX = ${(k - 8).toString(2).padStart(5, '0')}, **MUX5 i ADCSRB = 1**`}.\n\nPå MSYS-boardet sidder potentiometeret på ADC0 = PF0.`,
+      links: [ADC_LINK],
+    }),
+    clkpr: (hl) => ({
+      title: 'CLKPR: Clock Prescale Register',
+      md: `${bt('CLKPR', ['CLKPCE', '–', '–', '–', 'CLKPS3', 'CLKPS2', 'CLKPS1', 'CLKPS0'])}\n\nDeler CPU-clocken: f_cpu = f_osc / 2^CLKPS (CLKPS = 0–8 giver /1, /2, /4 … /256).\n\nSkal skrives i **to trin** lige efter hinanden (inden for 4 cyklusser):\n\n\`\`\`c\nCLKPR = 0b10000000;  // CLKPCE = 1: lås op (skal være først)\nCLKPR = 0b00000101;  // straks derefter: CLKPS = 5 -> /32\n\`\`\``,
+      hl,
+      links: [L('L11-12', 'CLKPR', 'L11: CLKPR')],
+    }),
+    mega32: (token) => {
+      const map = { TCCR0: 'TCCR0A og TCCR0B', OCR0: 'OCR0A (og OCR0B)', OCIE0: 'OCIE0A (i TIMSK0)' };
+      return {
+        title: `${token}: Mega32-navn (fra bogen og ældre slides)`,
+        md: `**${token}** findes på **ATmega32**, som Mazidi-bogen og nogle slides (fx 442–444 med "M32DEF.INC") bruger. På **ATmega2560** hedder det **${map[token]}**.\n\nTil eksamen skrives koden til ATmega2560.`,
+        links: [TIMERPAGE],
+      };
+    },
     pin: (port, bit) => {
       const extra = pinExtra(port, bit);
       return {
@@ -568,6 +631,20 @@
     let m;
     const out = (n, r) => Object.assign({ n, hl: [], token }, r);
     // pins, vectors, constants
+    if (/^(?:TCCR0|OCR0|OCIE0)$/.test(token)) return out(null, MISC.mega32(token));
+    if (token === 'TIMSK' || token === 'TIFR') return out(null, TIMER.timsk(null));
+    if (token === 'UBRRH' || token === 'UBRRL') return out(null, UART.ubrr('n'));
+    if ((m = /^TCNT([1345n])([HL])$/.exec(token))) return out(num(m[1]), MISC.hl16(token, 'TCNT', m[1], ''));
+    if ((m = /^OCR([1345n])([ABC])([HL])$/.exec(token))) return out(num(m[1]), MISC.hl16(token, 'OCR', m[1], m[2]));
+    if ((m = /^ICR([1345n])([HL])$/.exec(token))) return out(num(m[1]), MISC.hl16(token, 'ICR', m[1], ''));
+    if ((m = /^FOC([02n])([AB])$/.exec(token))) return out(num(m[1]), Object.assign(TIMER.tccrB(num(m[1])), { hl: [token] }));
+    if ((m = /^OC([0-5])([ABC])$/.exec(token))) return out(Number(m[1]), MISC.ocpin(m[1], m[2]));
+    if ((m = /^([RT])XD([0-3])$/.exec(token))) return out(null, MISC.uartpin(m[1], m[2]));
+    if ((m = /^INT([0-7])$/.exec(token))) return out(null, MISC.intpin(Number(m[1])));
+    if ((m = /^ADC(1[0-5]|[0-9])$/.exec(token))) return out(null, MISC.adcpin(Number(m[1])));
+    if (token === 'CLKPR') return out(null, MISC.clkpr([]));
+    if (/^CLKP(?:CE|S[0-3])/.test(token)) return out(null, MISC.clkpr(token === 'CLKPCE' ? ['CLKPCE'] : token.length > 6 ? ['CLKPS3', 'CLKPS2', 'CLKPS1', 'CLKPS0'] : [token]));
+    if ((m = /^UBRR[HL]([0-3])$/.exec(token))) return out(Number(m[1]), UART.ubrr(m[1]));
     if (/_vect$/.test(token)) return out(null, MISC.vect(token));
     if ((m = /^P([A-HJ-L])([0-7])$/.exec(token))) return out(null, MISC.pin(m[1], Number(m[2])));
     if (token === 'RAMEND') return out(null, MISC.ramend());
@@ -614,7 +691,7 @@
     }
     if ((m = /^UPM([0-3n])([01])(?::[0-3n]?([01]))?$/.exec(token))) return out(num(m[1]), UART.c(m[1], bitRange(m[2], m[3]).map((b) => `UPM${m[1]}${b}`)));
     if ((m = /^(?:USBS|UMSEL)([0-3n])/.exec(token))) return out(num(m[1]), UART.c(m[1], [token]));
-    if ((m = /^UBRR([0-3n])$/.exec(token))) return out(num(m[1]), UART.ubrr(m[1]));
+    if ((m = /^UBRR([0-3n])[HL]?$/.exec(token))) return out(num(m[1]), UART.ubrr(m[1]));
     if ((m = /^UDR([0-3n])$/.exec(token))) return out(num(m[1]), UART.udr(m[1]));
     // external interrupts
     if (token === 'EICRA' || token === 'EICRB' || token === 'EIMSK' || token === 'EIFR') return out(null, EXT[token.toLowerCase()]([]));
