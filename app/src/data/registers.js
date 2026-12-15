@@ -39,7 +39,7 @@
         'ADPS[0-2](?::0)?',
         'ADTS[0-2](?::0)?',
         'UCSR[0-3n][ABC]',
-        'UBRR[0-3n]',
+        'UBRR[0-3n][HL]?',
         'UDR[0-3n]',
         'RXCIE[0-3n]',
         'TXCIE[0-3n]',
@@ -68,6 +68,10 @@
         'DDR[A-L]',
         'PORT[A-L]',
         'PIN[A-L]',
+        'P[A-HJ-L][0-7]',
+        'RAMEND',
+        'F_CPU',
+        '(?:TIMER[0-5]_(?:OVF|COMP[ABC]|CAPT)|INT[0-7]|USART[0-3]_(?:RX|TX|UDRE)|ADC)_vect',
       ].join('|') +
       ')\\b',
     'g'
@@ -505,10 +509,69 @@
     }),
   };
 
+  // ---------- pins, vectors and constants (added from the user's own Atmel Studio code) ----------
+  // Extra functions of a pin on the ATmega2560 (OC pins come from the OC table above).
+  function pinExtra(port, bit) {
+    const out = [];
+    Object.keys(OC).forEach((t) => OC[t].forEach((p, i) => { if (p === 'P' + port + bit) out.push(`OC${t}${'ABC'[i]} (timer ${t}, PWM-/compare-udgang)`); }));
+    if (port === 'D' && bit <= 3) out.push(`INT${bit} (eksternt interrupt)`);
+    if (port === 'E' && bit >= 4) out.push(`INT${bit} (eksternt interrupt)`);
+    if (port === 'F') out.push(`ADC${bit} (analog indgang)`);
+    if (port === 'K') out.push(`ADC${bit + 8} (analog indgang)`);
+    const ux = { E0: 'RXD0 (USART0 modtag)', E1: 'TXD0 (USART0 send)', D2: 'RXD1 (USART1 modtag)', D3: 'TXD1 (USART1 send)', H0: 'RXD2', H1: 'TXD2', J0: 'RXD3', J1: 'TXD3' }[port + bit];
+    if (ux) out.push(ux);
+    return out;
+  }
+  const VEC_EN = (name) => {
+    let m;
+    if ((m = /^TIMER(\d)_OVF$/.exec(name))) return [`Timer ${m[1]} løber over (TOV${m[1]})`, `TOIE${m[1]} i TIMSK${m[1]}`, `TOV${m[1]}. Det nulstilles automatisk, når ISR'en kører`];
+    if ((m = /^TIMER(\d)_COMP([ABC])$/.exec(name))) return [`TCNT${m[1]} = OCR${m[1]}${m[2]} (compare match ${m[2]})`, `OCIE${m[1]}${m[2]} i TIMSK${m[1]}`, `OCF${m[1]}${m[2]}. Det nulstilles automatisk, når ISR'en kører`];
+    if ((m = /^TIMER(\d)_CAPT$/.exec(name))) return [`input capture på timer ${m[1]}`, `ICIE${m[1]} i TIMSK${m[1]}`, `ICF${m[1]}. Det nulstilles automatisk, når ISR'en kører`];
+    if ((m = /^INT(\d)$/.exec(name))) return [`kant/niveau på benet INT${m[1]} (vælges med ISC${m[1]}1:0 i ${m[1] < 4 ? 'EICRA' : 'EICRB'})`, `INT${m[1]} i EIMSK`, `INTF${m[1]}. Det nulstilles automatisk, når ISR'en kører`];
+    if ((m = /^USART(\d)_RX$/.exec(name))) return ['et tegn er modtaget', `RXCIE${m[1]} i UCSR${m[1]}B`, `RXC${m[1]}. Nulstilles **ikke** af ISR'en, men først når UDR${m[1]} læses, så ISR'en skal læse UDR${m[1]}`];
+    if ((m = /^USART(\d)_TX$/.exec(name))) return ['alt er sendt', `TXCIE${m[1]} i UCSR${m[1]}B`, `TXC${m[1]}. Det nulstilles automatisk, når ISR'en kører`];
+    if ((m = /^USART(\d)_UDRE$/.exec(name))) return [`UDR${m[1]} er tom (klar til næste tegn)`, `UDRIE${m[1]} i UCSR${m[1]}B`, `UDRE${m[1]}. Nulstilles **ikke** af ISR'en, men når UDR${m[1]} skrives. Sluk UDRIE${m[1]}, når der ikke er mere at sende`];
+    return ['ADC-konverteringen er færdig', 'ADIE i ADCSRA', `ADIF. Det nulstilles automatisk, når ISR'en kører`];
+  };
+  const MISC = {
+    pin: (port, bit) => {
+      const extra = pinExtra(port, bit);
+      return {
+        title: `P${port}${bit}: ben ${bit} i port ${port}`,
+        md: `**P${port}${bit} er bare tallet ${bit}** (bitnummeret). Navnet gør koden lettere at læse.\n\n- \`(1<<P${port}${bit})\` = \`0b${(1 << bit).toString(2).padStart(8, '0')}\`\n- Udgang: \`DDR${port} |= (1<<P${port}${bit});\`, høj: \`PORT${port} |= (1<<P${port}${bit});\`, lav: \`PORT${port} &= ~(1<<P${port}${bit});\`\n- Læs: \`if (PIN${port} & (1<<P${port}${bit})) { }\`${extra.length ? `\n\n**Benet kan også være:** ${extra.join(', ')}.` : ''}`,
+        links: [L('L08', '1', 'L08 §1: tre registre pr. port')],
+      };
+    },
+    vect: (token) => {
+      const name = token.replace(/_vect$/, '');
+      const [when, enable, flag] = VEC_EN(name);
+      return {
+        title: `${token}: interrupt-vektor`,
+        md: `Bruges som \`ISR(${token}) { … }\` (kræver \`#include <avr/interrupt.h>\`). ISR'en må ikke stå inde i main().\n\n- **Kører når:** ${when}.\n- **Lokal enable:** ${enable}. **Global enable:** \`sei();\`\n- **Flag:** ${flag}.\n- Variabler der deles med main skal være \`volatile\`.`,
+        links: [L('L16', '4', 'L16 §4: ISR i C'), L('L16', '3', 'L16 §3: begge enable-niveauer')],
+      };
+    },
+    ramend: () => ({
+      title: 'RAMEND: sidste adresse i SRAM',
+      md: 'En konstant fra m2560def.inc: **RAMEND = 0x21FF** på ATmega2560. Stacken starter her og vokser nedad:\n\n```asm\nLDI R16,HIGH(RAMEND)  ; 0x21\nOUT SPH,R16\nLDI R16,LOW(RAMEND)   ; 0xFF\nOUT SPL,R16\n```',
+      links: [L('L07', '2', 'L07 §2: stack pointer')],
+    }),
+    fcpu: () => ({
+      title: 'F_CPU: CPU-frekvensen i Hz',
+      md: '`#define F_CPU 16000000UL` fortæller `_delay_ms()` og `_delay_us()` hvor hurtigt CPU\'en kører. Den skal stå **før** `#include <util/delay.h>`. `UL` = unsigned long (32 bit), så tallet ikke løber over.\n\nI en header ser man ofte:\n\n```c\n#ifndef F_CPU\n#define F_CPU 16000000UL\n#endif\n```\n\nDet sætter ikke selve clocken, det er kun et tal til compileren.',
+      links: [L('L10', '5', 'L10 §5: delay i C')],
+    }),
+  };
+
   // ---------- name → pop-up ----------
   function resolve(token) {
     let m;
     const out = (n, r) => Object.assign({ n, hl: [], token }, r);
+    // pins, vectors, constants
+    if (/_vect$/.test(token)) return out(null, MISC.vect(token));
+    if ((m = /^P([A-HJ-L])([0-7])$/.exec(token))) return out(null, MISC.pin(m[1], Number(m[2])));
+    if (token === 'RAMEND') return out(null, MISC.ramend());
+    if (token === 'F_CPU') return out(null, MISC.fcpu());
     // timers
     if ((m = /^TCCR([0-5n])([ABC])$/.exec(token))) {
       const n = num(m[1]);
@@ -551,7 +614,7 @@
     }
     if ((m = /^UPM([0-3n])([01])(?::[0-3n]?([01]))?$/.exec(token))) return out(num(m[1]), UART.c(m[1], bitRange(m[2], m[3]).map((b) => `UPM${m[1]}${b}`)));
     if ((m = /^(?:USBS|UMSEL)([0-3n])/.exec(token))) return out(num(m[1]), UART.c(m[1], [token]));
-    if ((m = /^UBRR([0-3n])$/.exec(token))) return out(num(m[1]), UART.ubrr(m[1]));
+    if ((m = /^UBRR([0-3n])[HL]?$/.exec(token))) return out(num(m[1]), UART.ubrr(m[1]));
     if ((m = /^UDR([0-3n])$/.exec(token))) return out(num(m[1]), UART.udr(m[1]));
     // external interrupts
     if (token === 'EICRA' || token === 'EICRB' || token === 'EIMSK' || token === 'EIFR') return out(null, EXT[token.toLowerCase()]([]));

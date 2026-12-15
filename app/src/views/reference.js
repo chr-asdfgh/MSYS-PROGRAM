@@ -172,6 +172,7 @@
       ['c-typer', 'C-typer', table(D.cTypes, 'c-typer')],
       ['c-operatorer', 'C-operatorer', table(D.cOperators, 'c-operatorer')],
       ['c-idiomer', 'Bit-idiomer', table(D.cIdioms, 'c-idiomer')],
+      ['c-syntaks', 'C-opbygning', table(D.cSyntax, 'c-syntaks')],
       ['asm', 'Assembly-instruktioner', asmTable()],
       ['sreg', 'SREG', table(D.sreg, 'sreg')],
       ['direktiver', 'Direktiver og registre', table(D.directives, 'direktiver')],

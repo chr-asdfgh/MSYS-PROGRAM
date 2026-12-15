@@ -11,6 +11,7 @@
       ['`0x…` (eller `$…` i assembly)', 'hex', '`0x6B`, `$6B`', 'noter'],
       ['(intet præfiks)', 'decimal', '`107`', 'noter'],
       ['`\'A\'`', 'ASCII-tegn (C)', '`\'A\'` = 65, `\'0\'` = 48, `\'\\n\'` = 10', 'noter'],
+      ['`…UL` / `…U` / `…L` (efter tallet, C)', 'unsigned long / unsigned / long', '`16000000UL`, `8UL * baud`. Tvinger regningen op i 32 bit, så den ikke løber over i 16-bit `int`', 'C'],
     ],
   };
 
@@ -24,6 +25,7 @@
       ['`int16_t`', '16', '−32 768 … 32 767', '= `int` på AVR (kun 16 bit!)', 'noter'],
       ['`uint32_t`', '32', '0 … 4 294 967 295', '= `unsigned long`', 'noter'],
       ['`int32_t`', '32', '−2 147 483 648 … 2 147 483 647', '= `long`', 'noter'],
+      ['`unsigned char`', '8', '0 … 255', '= `uint8_t`. Bruges i de udleverede LED- og switch-drivere', 'C'],
       ['`char`', '8', '−128 … 127', 'Signed på avr-gcc. Strenge er `char`-arrays afsluttet med 0', 'C'],
       ['`float` / `double`', '32', '≈ ±3,4·10³⁸, ca. 7 cifre', 'avr-gcc: `double` er også 32 bit som standard. Langsomt uden FPU', 'C'],
       ['`volatile`', '–', '–', 'Variabler delt mellem ISR og hovedprogram skal være `volatile`', 'noter'],
@@ -73,6 +75,47 @@
       ['Vent mens bit n = 0', '`while ((REG & (1<<n)) == 0) {}`', 'noter'],
       ['Nulstil interrupt-/timerflag', '`TIFR0 = (1<<TOV0);` (skriv 1, brug `=`, ikke `|=`)', 'noter'],
       ['Flere bits på én gang', '`TCCR1B = (1<<WGM12)|(1<<CS11)|(1<<CS10);`', 'noter'],
+      ['Nulstil flere bits på én gang', '`DDRD &= ~((1<<PD0)|(1<<PD1));` (husk parentesen om hele OR-udtrykket)', 'C'],
+      ['Maske fra et nummer', '`mask = 0b00000001 << led_nr;` derefter `PORTB = PINB | mask;` (tænd), `PINB & ~mask` (sluk), `PINB ^ mask` (toggle)', 'noter'],
+      ['Knapper mod GND med pull-up', '`DDRA = 0x00; PORTA = 0xFF;` og læs med `~PINA` (trykket knap = 1 efter `~`)', 'noter'],
+      ['Gør en bit til 0 eller 1', '`uint8_t a = (PIND & (1<<PD0)) ? 1 : 0;`', 'C'],
+      ['Bit med pin-navn', '`PORTA |= (1<<PA2);` (PA2 er bare tallet 2)', 'databog'],
+      ['Læs en delt variabel sikkert (atomisk)', '`uint8_t s = SREG; cli(); uint32_t v = ms; SREG = s;` (en ISR kan ellers ændre de 4 bytes midt i læsningen)', 'C'],
+      ['Sluk et PWM-ben helt', '`TCCR3A &= ~(1<<COM3A1); PORTE &= ~(1<<PE3);` (frakobl OC-benet, så PORT-bitten styrer det)', 'databog'],
+      ['Vent på UART og send', '`while (!(UCSR0A & (1<<UDRE0))) { } UDR0 = c;`', 'noter'],
+      ['Send en streng', '`while (*s) SendChar(*s++);` (stop ved 0-tegnet)', 'noter'],
+      ['Ciffer → ASCII', "`'0' + (v % 10)` giver tegnet for sidste ciffer; `v /= 10` fjerner det", 'C'],
+    ],
+  };
+
+  const cSyntax = {
+    title: 'C: opbygning af et program (header, #define, enum, switch, static)',
+    head: ['Skrivemåde', 'Betydning', 'Eksempel', 'Kilde'],
+    rows: [
+      ['`int main(void) { … while (1) { } }`', 'Programmet starter i main. Init én gang, derefter en uendelig løkke', '', 'noter'],
+      ['`#include <avr/io.h>`', 'Henter registernavne (PORTB, TCCR0A, PE3 …). `< >` = systemfil', '', 'noter'],
+      ['`#include "led.h"`', '`" "` = din egen fil i projektet', '`#include "uart.h"`', 'noter'],
+      ['`#include <xc.h>`', 'Microchip-versionen af `<avr/io.h>` (nye projekter i Microchip Studio). Giver de samme navne', '', 'C'],
+      ['`#include <avr/interrupt.h>`', 'Giver `ISR()`, `sei()` og `cli()`', '', 'noter'],
+      ['`#include <util/delay.h>`', 'Giver `_delay_ms()` og `_delay_us()`. `F_CPU` skal være defineret før', '', 'noter'],
+      ['`#include <stdio.h>`', 'Giver `snprintf`: tal → tekst', '`snprintf(buf, sizeof(buf), "%d", tal);`', 'C'],
+      ['`#define NAVN værdi`', 'Tekst-erstatning før kompilering. Ingen `=` og intet `;`', '`#define MAX_LED_NR 7`', 'noter'],
+      ['`#define F(a, b) …`', 'Makro med parametre. Sæt parenteser om hver parameter', '`#define DLOG(t, v) Debug_Line((t), (uint32_t)(v))`', 'C'],
+      ['`#ifndef X_H` / `#define X_H` / `#endif`', 'Include-guard: headeren tages kun med én gang, selvom den inkluderes flere steder', '`#ifndef LED_H` … `#endif`', 'C'],
+      ['`#if NAVN` / `#else` / `#endif`', 'Kode tages kun med, hvis NAVN ≠ 0 (fx debug til/fra)', '`#if DEBUG_LOG`', 'C'],
+      ['`#ifndef F_CPU` / `#define F_CPU 16000000UL` / `#endif`', 'Sæt F_CPU, hvis den ikke allerede er sat', '', 'C'],
+      ['`((void)0)`', 'Et udtryk der intet gør. Bruges når en makro skal slås fra', '`#define DLOG(t, v) ((void)0)`', 'C'],
+      ['`void navn(void);`', 'Prototype i `.h`-filen. Selve funktionen står i `.c`-filen', '`void initLEDport(void);`', 'noter'],
+      ['`extern volatile uint8_t x;`', 'I `.h`: variablen findes i en anden `.c`-fil', '', 'C'],
+      ['`static` (uden for funktioner)', 'Variabel/funktion kun synlig i denne `.c`-fil', '`static uint8_t state;`', 'C'],
+      ['`static` (inde i en funktion)', 'Variablen beholder sin værdi mellem kald (startværdi kun første gang)', '`static uint8_t wasLow = 0;`', 'C'],
+      ['`volatile`', 'Læses fra RAM hver gang. Skal bruges på variabler der deles med en ISR', '`volatile uint8_t flag;`', 'noter'],
+      ['`enum { A, B, C };`', 'Navngivne tal: A = 0, B = 1, C = 2. Godt til tilstande', '`enum { S_IDLE, S_LEG1, S_DONE };`', 'C'],
+      ['`switch (x) { case 1: … break; default: break; }`', 'Vælg kode efter værdien af x. Uden `break` fortsætter den i næste case', '`switch (state) { case S_IDLE: … break; }`', 'C'],
+      ['`ISR(VEKTOR_vect) { }`', 'Interrupt-rutine. Står uden for main. Kræver lokal enable + `sei()`', '`ISR(TIMER0_COMPA_vect) { ms++; }`', 'noter'],
+      ['`char buf[7];`', 'Array med 7 tegn. Plads til tallet + 0-tegnet', '"-32768" = 6 tegn + 0', 'C'],
+      ['`const char *s`', 'Pointer til en tekst der ikke ændres. `*s` er tegnet, `s++` går til næste', '`void SendString(const char *s)`', 'noter'],
+      ['`(uint16_t)x`', 'Cast: lav x om til en anden type før regning', '`(uint16_t)cur + 4`', 'noter'],
     ],
   };
 
@@ -180,6 +223,8 @@
       ['`.INCLUDE "m2560def.inc"`', 'Henter navne som DDRB, SPH, SREG', 'noter'],
       ['`.ORG adresse`', 'Placér den følgende kode på en bestemt adresse (fx vektortabellen)', 'databog'],
       ['`.DEF navn = Rn`', 'Giv et register et navn', 'databog'],
+      ['`NAVN:`', 'Label (adresse) som CALL, RJMP og BRNE kan hoppe til', 'noter'],
+      ['`; tekst`', 'Kommentar i assembly (Atmel Studio accepterer også `//`)', 'noter'],
       ['`HIGH(x)` / `LOW(x)`', 'Høj/lav byte af en 16-bit værdi, fx `LDI R16,HIGH(RAMEND)`', 'noter'],
       ['R0–R31', 'Arbejdsregistre. LDI, SER, SUBI, ANDI, ORI, CPI virker kun på R16–R31', 'noter'],
       ['X, Y, Z', 'Pointerregistre: R27:R26, R29:R28, R31:R30', 'databog'],
@@ -296,7 +341,7 @@
     ],
   };
 
-  const api = { prefixes, cTypes, cOperators, cIdioms, asmGroups, sreg, directives, io, registers, bitNames, abbreviations };
+  const api = { prefixes, cTypes, cOperators, cIdioms, cSyntax, asmGroups, sreg, directives, io, registers, bitNames, abbreviations };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (g.APP = g.APP || {}).referenceData = api;
 })(this);
